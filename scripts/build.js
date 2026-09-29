@@ -24,7 +24,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const DIST = join(ROOT, 'dist');
 const SW = join(ROOT, 'sw.js');
 
-const COPY_DIRS = ['css', 'data', 'images'];       // assets, copied verbatim
+const COPY_DIRS = ['css', 'data', 'images', '.well-known']; // assets, copied verbatim (.well-known: Android app link)
 
 function parsePrecache(swText) {
   const block = swText.match(/const PRECACHE = \[([\s\S]*?)\];/);

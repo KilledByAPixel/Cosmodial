@@ -1,0 +1,11 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.cosmodial.app",
+    "sha256_cert_fingerprints": [
+      "2E:0E:23:8B:FF:80:3E:D4:DD:40:51:08:F5:33:C9:73:FD:6E:53:AF:09:3D:AE:2E:C0:C1:E6:B9:F2:72:64:40",
+      "88:36:E5:9F:81:1E:A1:32:DB:BD:CD:CE:31:0D:3D:FA:EF:8E:F4:E5:A1:C1:D0:F8:7B:A2:9E:97:0D:E6:BA:7A"
+    ]
+  }
+}]
