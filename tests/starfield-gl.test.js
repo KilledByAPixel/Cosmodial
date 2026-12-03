@@ -87,3 +87,12 @@ test('star shader releases the daylight wash-out below the horizon (always full 
   assert.ok(src.includes('mix(uStarDayFade, 1.0'), 'below-horizon stars blend to full-night visibility');
   assert.ok(src.includes(`-${BELOW_NIGHT_BAND}`), 'blend band matches atmosphere.BELOW_NIGHT_BAND (drift guard)');
 });
+
+test('star shader never calls smoothstep with reversed edges (undefined in GLSL ES when edge0 >= edge1)', () => {
+  const src = vertexShaderSource();
+  assert.ok(!src.includes('smoothstep(0.0, -'), 'no smoothstep(0.0, -x, ...)');
+});
+
+test('star shader culls stars too faint to light a pixel before they are rasterised', () => {
+  assert.ok(vertexShaderSource().includes('vAlpha <= 0.003'), 'the fragment discard threshold is applied per vertex');
+});

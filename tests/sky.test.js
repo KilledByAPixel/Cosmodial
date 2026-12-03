@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { drawScene, drawStarLabels } from '../js/render/sky.js';
+import { drawScene, drawStarLabels, resizeCanvas } from '../js/render/sky.js';
 import { createProjector } from '../js/core/projection.js';
 
 // Minimal Canvas 2D context stub: records draw calls, accepts the properties sky.js sets.
@@ -184,4 +184,28 @@ test('drawStarLabels honors belowFade and labels:false', () => {
   const dim = stubCtx();
   drawStarLabels(dim, stars, createProjector(cam), cam, true, 0.4);
   assert.ok(dim.calls.alphas.includes(0.4), 'below-horizon labels draw at the fade alpha');
+});
+
+test('resizeCanvas reapplies the CSS-pixel transform when only devicePixelRatio changes', () => {
+  // Moving the window to another monitor (or browser zoom) can change dpr while the rounded
+  // backing size happens to stay put; the transform must follow dpr regardless.
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'window');
+  const win = { devicePixelRatio: 2 };
+  Object.defineProperty(globalThis, 'window', { configurable: true, value: win });
+  try {
+    const transforms = [];
+    const canvas = {
+      clientWidth: 100, clientHeight: 50, width: 0, height: 0,
+      getContext: () => ({ setTransform: (...a) => transforms.push(a) }),
+    };
+    assert.deepEqual(resizeCanvas(canvas), { width: 100, height: 50 });
+    assert.deepEqual(transforms.at(-1), [2, 0, 0, 2, 0, 0]);
+    // dpr 2 -> 1 while the CSS size doubles: the backing store stays 200 x 100.
+    win.devicePixelRatio = 1; canvas.clientWidth = 200; canvas.clientHeight = 100;
+    resizeCanvas(canvas);
+    assert.equal(canvas.width, 200);
+    assert.deepEqual(transforms.at(-1), [1, 0, 0, 1, 0, 0], 'transform follows the new dpr');
+  } finally {
+    if (had) Object.defineProperty(globalThis, 'window', had); else delete globalThis.window;
+  }
 });

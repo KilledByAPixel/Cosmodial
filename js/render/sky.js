@@ -39,8 +39,10 @@ export function resizeCanvas(canvas) {
   if (canvas.width !== w || canvas.height !== h) {
     canvas.width = w;
     canvas.height = h;
-    canvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
   }
+  // Every call, not only on resize: dpr can change (another monitor, browser zoom) while the
+  // rounded backing size stays the same, and the old scale would then draw everything off-size.
+  canvas.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0); // draw in CSS pixels
   return { width: canvas.clientWidth, height: canvas.clientHeight };
 }
 

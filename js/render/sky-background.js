@@ -93,7 +93,8 @@ void main() {
   // The lower hemisphere always renders as FULL NIGHT, whatever the Sun is doing — looking below
   // the horizon is looking away from the lit atmosphere. Blend in over the first few degrees
   // below (ray.z is sin(altitude); same band as the star shader's day-fade release).
-  float belowNight = smoothstep(0.0, -${BELOW_NIGHT_BAND}, ray.z);
+  // (Written as 1 - smoothstep(-B, 0, z): GLSL leaves smoothstep undefined when edge0 >= edge1.)
+  float belowNight = 1.0 - smoothstep(-${BELOW_NIGHT_BAND}, 0.0, ray.z);
 
   // Altitude gradient. ray.z == sin(altitude). uBelowFade mirrors the gradient below the horizon.
   float s = mix(ray.z, abs(ray.z), uBelowFade);
@@ -121,7 +122,7 @@ void main() {
   // (uBelowFade 1 = no ground at all; the night sky shows instead). Fully opaque: a sky-tinted
   // ground leaked 12% of the Milky Way/stars through when the lower hemisphere was meant hidden.
   float band = max(fwidth(ray.z), 0.0087); // sin(0.5 deg)
-  float ground = smoothstep(0.0, -band, ray.z) * (1.0 - uBelowFade);
+  float ground = (1.0 - smoothstep(-band, 0.0, ray.z)) * (1.0 - uBelowFade);
   sky = mix(sky, vec3(0.0), ground);
 
   fragColor = vec4(clamp(sky, 0.0, 1.0), 1.0); // opaque base
@@ -142,7 +143,9 @@ function compile(gl, type, src) {
 
 // Create the sky-background pass on an existing WebGL2 context. Returns null if the program fails to
 // build (caller then simply skips the background and falls back to the black clear).
-export function createSkyBackground(gl) {
+// onNeedRender: called when the picture changed outside a frame (the Milky Way finished loading)
+// so a paused, render-on-demand app repaints.
+export function createSkyBackground(gl, onNeedRender = () => {}) {
   let program, vao, tex, loc;
   let hasMilkyWay = false;
   let mwImage = null; // retained HTMLImageElement so we can re-upload after context restore
@@ -201,7 +204,12 @@ export function createSkyBackground(gl) {
   function setMilkyWay(url) {
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => { try { uploadImage(img); } catch (e) { console.warn('[cosmodial] Milky Way upload failed:', e); } };
+    img.onload = () => {
+      // Loaded while the GL context is lost: just keep the image; onContextRestored uploads it.
+      if (gl.isContextLost()) { mwImage = img; return; }
+      try { uploadImage(img); } catch (e) { console.warn('[cosmodial] Milky Way upload failed:', e); }
+      onNeedRender();
+    };
     img.onerror = () => console.warn('[cosmodial] Milky Way texture failed to load:', url);
     img.src = url;
   }

@@ -149,8 +149,14 @@ void main() {
   float belowA = (dir.z < 0.0) ? uBelowFade : 1.0;
   // Below the horizon it is ALWAYS full night (matching the sky background's belowNight blend):
   // daylight never washes out the lower hemisphere's stars.
-  float dayFade = mix(uStarDayFade, 1.0, smoothstep(0.0, -${glslFloat(BELOW_NIGHT_BAND)}, dir.z));
+  // (Written as 1 - smoothstep(-B, 0, z): GLSL leaves smoothstep undefined when edge0 >= edge1.)
+  float dayFade = mix(uStarDayFade, 1.0, 1.0 - smoothstep(-${glslFloat(BELOW_NIGHT_BAND)}, 0.0, dir.z));
   vAlpha = magAlpha * aAlphaScale * dayFade * belowA; // size/colour fade * wash-out * horizon fade
+  if (vAlpha <= 0.003) {                // the fragment shader would discard every pixel: skip the sprite
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = 0.0;
+    return;
+  }
 
   // Atmospheric extinction: dim + redden toward the horizon. Air mass (Kasten-Young) comes from the
   // star's altitude (aDir.z == sin(alt)); this mirrors airmass()/extinction() in atmosphere.js, with
@@ -297,7 +303,9 @@ function buildProgram(gl, vsSrc, fsSrc) {
 
 // Create the WebGL2 starfield, or return null if WebGL2 (or shader compilation) is unavailable —
 // callers fall back to the Canvas-2D star path. glCanvas is the dedicated background canvas (#sky-gl).
-export function createStarfield(glCanvas) {
+// onNeedRender: called when the picture changed outside a frame (a texture arrived, the GL context
+// came back) — the app renders on demand, so while paused nothing else would repaint.
+export function createStarfield(glCanvas, { onNeedRender = () => {} } = {}) {
   let gl;
   try {
     gl = glCanvas.getContext('webgl2', {
@@ -373,17 +381,17 @@ export function createStarfield(glCanvas) {
   if (maxPointSize < 64) {
     console.warn(`[cosmodial] WebGL max point size is ${maxPointSize}px — very large stars may be clamped.`);
   }
-  skyBg = createSkyBackground(gl); // null-safe: draw() falls back to the black clear if this is null
-  bodySphere = createBodySphere(gl);
+  skyBg = createSkyBackground(gl, onNeedRender); // null-safe: draw() falls back to the black clear if this is null
+  bodySphere = createBodySphere(gl, onNeedRender);
 
   glCanvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); lost = true; });
   glCanvas.addEventListener('webglcontextrestored', () => {
-    lost = false;
-    if (setupGL()) {
-      if (skyBg) skyBg.onContextRestored();
-      if (bodySphere) bodySphere.onContextRestored();
-      if (lastJ2000) uploadStarsJ2000(lastJ2000);
-    }
+    lost = !setupGL(); // a failed rebuild stays "lost": drawing with null programs would only spam errors
+    if (lost) return;
+    if (skyBg) skyBg.onContextRestored();
+    if (bodySphere) bodySphere.onContextRestored();
+    if (lastJ2000) uploadStarsJ2000(lastJ2000);
+    onNeedRender();
   });
 
   // Upload the FIXED J2000 star attributes (once at boot); per-frame motion comes from setStarMatrix().

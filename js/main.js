@@ -55,7 +55,8 @@ const glCanvas = document.getElementById('sky-gl');
 // '?nogl' in the URL forces the 2D fallback — a quick way to test the no-WebGL2 path without
 // hunting for a browser that actually lacks it.
 const forceNoGL = new URLSearchParams(window.location.search).has('nogl');
-const starfield = (glCanvas && !forceNoGL) ? createStarfield(glCanvas) : null;
+// onNeedRender: a texture finishing its load or a restored GL context must repaint even while paused.
+const starfield = (glCanvas && !forceNoGL) ? createStarfield(glCanvas, { onNeedRender: () => requestRender() }) : null;
 const useGL = !!starfield;
 if (!useGL) console.warn(forceNoGL ? '[cosmodial] 2D star fallback forced by ?nogl'
   : '[cosmodial] WebGL2 unavailable — using the 2D star fallback');
@@ -528,7 +529,7 @@ function render() {
   }
   // In GL mode the star discs live on the GL canvas, so their labels are drawn here, after the
   // constellation lines (so labels sit on top), matching the old single-canvas order.
-  if (useGL) drawStarLabels(ctx, skyObjects, createProjector(cam), cam, st.flags.labels && !chromeOff, belowFade);
+  if (useGL) drawStarLabels(ctx, namedStars, createProjector(cam), cam, st.flags.labels && !chromeOff, belowFade);
   if (!st.flags.edit) drawCorona(ctx, cam);
   // chrome-free frame: no horizon, cardinals, or pill. The Horizon toggle draws the bright reference
   // line with cardinal letters; with it off the alt-az grid still forces the line on (it skips its own

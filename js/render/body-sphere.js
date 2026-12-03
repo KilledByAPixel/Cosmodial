@@ -143,7 +143,8 @@ function compile(gl, type, src) {
   return sh;
 }
 
-export function createBodySphere(gl) {
+// onNeedRender: called when a surface map finishes loading, so a paused app repaints with it.
+export function createBodySphere(gl, onNeedRender = () => {}) {
   let program, vao, loc;
   const maps = new Map();   // name -> { tex, img|null, ready, clampS }   real surface maps (async)
   const tints = new Map();  // 'r,g,b' (0..255) -> tex            1x1 flat-tint textures
@@ -212,7 +213,12 @@ export function createBodySphere(gl) {
     if (!maps.has(name)) maps.set(name, { tex: newTex(), img: null, ready: false, clampS: !!opts.clampS });
     else maps.get(name).clampS = !!opts.clampS;
     const im = new Image(); im.decoding = 'async';
-    im.onload = () => { try { uploadImage(name, im); } catch (e) { console.warn('[cosmodial] body tex upload failed', name, e); } };
+    im.onload = () => {
+      // Loaded while the GL context is lost: just keep the image; onContextRestored uploads it.
+      if (gl.isContextLost()) { maps.get(name).img = im; return; }
+      try { uploadImage(name, im); } catch (e) { console.warn('[cosmodial] body tex upload failed', name, e); }
+      onNeedRender();
+    };
     im.onerror = () => console.warn('[cosmodial] body texture failed to load:', url);
     im.src = url;
   }
