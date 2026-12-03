@@ -426,8 +426,7 @@ function render() {
       const m = markers.find((x) => x.label === bi.label);
       if (!m) continue;
       const dotR = markerRadius(m, cam);                       // current glow-dot radius (px)
-      const scale = bi.label === 'Moon' ? 1 : PLANET_SCALE;    // the Moon is always true-scale
-      const rPx = bi.angularRadiusDeg * (Math.PI / 180) * focal * scale;
+      const rPx = sphereRadiusPx(bi, focal);
       const span = bi.ring ? bi.ring.OUTER : 1;                // rings widen the on-screen footprint
       if (bi.label !== 'Moon' && rPx * span <= dotR) continue; // too small -> leave it as a glow dot
       // Below-horizon bodies ride the same fade as the star/marker shaders — without this the
@@ -611,6 +610,14 @@ function bodyPickRadius(m, cam) {
   return disc + (Math.min(disc * 2, 18) + BODY_PICK_GRACE) * t;
 }
 
+// On-screen radius (px) of a body's textured sphere: its true angular radius at the current zoom
+// (focal = px per radian at screen centre). Shared by the render pass and tap picking, so the disc
+// you see is the disc you can tap. bi: a bodyInputs entry.
+function sphereRadiusPx(bi, focal) {
+  const scale = bi.label === 'Moon' ? 1 : PLANET_SCALE; // the Moon is always true-scale
+  return bi.angularRadiusDeg * (Math.PI / 180) * focal * scale;
+}
+
 // Outside edit mode, a tap identifies the nearest visible object and opens its card.
 function onIdentifyTap(x, y) {
   ensureFreshPickData();
@@ -622,11 +629,20 @@ function onIdentifyTap(x, y) {
   const time = makeTime(st.time.instant ? new Date(st.time.instant) : new Date());
   const cam = { az: st.aim.az, alt: st.aim.alt, fov: st.fov, roll: st.roll, width: canvas.clientWidth, height: canvas.clientHeight };
   const projector = createProjector(cam);
+  // A planet zoomed far enough to resolve is drawn as a sphere much larger than its glow marker
+  // (Jupiter: ~88 px across a 0.05° view vs a ~27 px glow footprint), so the pick radius is the
+  // larger of the two — a tap anywhere on the visible disc selects it.
+  const focal = focalPx(st.fov, cam.width, cam.height);
+  const bodyPickR = (m) => {
+    const bi = bodyInputs.find((b) => b.label === m.label);
+    const glowR = bodyPickRadius(m, cam);
+    return bi ? Math.max(glowR, sphereRadiusPx(bi, focal) + BODY_PICK_GRACE) : glowR;
+  };
   const candidates = [
     ...skyObjects.map((s) => ({ kind: 'star', id: s.id, name: s.name, mag: s.mag, bv: s.bv, con: s.con, dist: s.dist, altaz: s.altaz })),
-    // pickR: tap distance is measured from the body's apparent (glow) edge, so the Sun/Moon/planets
-    // beat the faint stars right behind or beside them.
-    ...markers.map((m) => ({ kind: m.label === 'Moon' ? 'moon' : m.label === 'Sun' ? 'sun' : 'planet', label: m.label, body: m.body, mag: m.mag, altaz: m.altaz, pickR: bodyPickRadius(m, cam) })),
+    // pickR: tap distance is measured from the body's apparent (glow or disc) edge, so the
+    // Sun/Moon/planets beat the faint stars right behind or beside them.
+    ...markers.map((m) => ({ kind: m.label === 'Moon' ? 'moon' : m.label === 'Sun' ? 'sun' : 'planet', label: m.label, body: m.body, mag: m.mag, altaz: m.altaz, pickR: bodyPickR(m) })),
     ...dsoObjects,
     ...cometObjects.filter((c) => c.altaz && c.mag <= COMET_MARKER_MAG),
     ...visibleMoons(resolvedPlanets).map(moonPick),
@@ -808,6 +824,12 @@ function syncSelection() {
   } else {
     const altaz = liveAltAzFor(highlighted);
     if (altaz) highlighted.altaz = altaz;          // ring follows the object
+    // Sun/Moon/planet brightness changes with the viewed time (Venus swings a full magnitude);
+    // without this an open card kept the magnitude, and "how to see it" line, from when it opened.
+    if (highlighted.kind === 'planet' || highlighted.kind === 'moon' || highlighted.kind === 'sun') {
+      const m = markers.find((o) => o.label === highlighted.label);
+      if (m && m.mag !== undefined) highlighted.mag = m.mag;
+    }
   }
   if (!isCardOpen()) return;                       // refresh the card's where-now / distance / phase readouts
   const st = store.getState();
@@ -1392,12 +1414,17 @@ async function boot() {
       if (rec) satRecs[s.id] = rec;
     }
     if (!Object.keys(satRecs).length) return;
-    requestFullRecompute(); // surface the markers and tonight's pass rows
     // A shared satellite link (or an early search) can land before the TLEs do, leaving a card
-    // open with no position. Once the recompute above has actually run (double rAF, like the
-    // boot splash), replay the selection so it slews and locks on.
+    // open with no position. Note it NOW: the recompute below fills in highlighted.altaz, so
+    // checking for a missing position afterwards never fired. Once that recompute has actually
+    // run (double rAF, like the boot splash), replay the selection so it slews and locks on —
+    // unless the user has picked something else in the meantime.
+    const pendingSat = highlighted && highlighted.kind === 'satellite' && !highlighted.altaz ? highlighted.id : null;
+    requestFullRecompute(); // surface the markers and tonight's pass rows
     requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (highlighted && highlighted.kind === 'satellite' && !highlighted.altaz) onSearchSelect({ type: 'satellite', ref: highlighted.id });
+      if (pendingSat && highlighted && highlighted.kind === 'satellite' && highlighted.id === pendingSat && highlighted.altaz) {
+        onSearchSelect({ type: 'satellite', ref: pendingSat });
+      }
     }));
   }).catch(() => { /* absence, not error */ });
   let loaded = [];
