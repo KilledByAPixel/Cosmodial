@@ -8,7 +8,8 @@
 // and sw.js are rewritten to reference that single bundle instead of the 55 source files. The big
 // webp textures + JSON catalogues in data/ dominate the download and are copied verbatim.
 //
-// Steps: bump the service-worker cache version, run the test suite, then emit dist/.
+// Steps: run the test suite, bump the service-worker cache version (only once the tests pass, so a
+// failed build leaves sw.js untouched), then emit dist/ — with the licence and attribution files.
 // Upload the CONTENTS of dist/ to the site root over HTTPS.
 
 import {
@@ -25,6 +26,14 @@ const DIST = join(ROOT, 'dist');
 const SW = join(ROOT, 'sw.js');
 
 const COPY_DIRS = ['css', 'data', 'images', '.well-known']; // assets, copied verbatim (.well-known: Android app link)
+
+// Copyright lines of the vendored libraries (from the header comments of js/vendor/astronomy.js
+// and js/vendor/satellite.js). Their MIT licences require the notice to ship with every copy, so
+// the bundle is checked for both after minification.
+const VENDOR_NOTICES = [
+  'Copyright (c) 2019-2023 Don Cross',
+  '(c) 2013 Shashwat Kandadai and UCSC',
+];
 
 function parsePrecache(swText) {
   const block = swText.match(/const PRECACHE = \[([\s\S]*?)\];/);
@@ -81,8 +90,8 @@ const kb = (bytes) => (bytes / 1024).toFixed(1) + ' KB';
   console.log('🔍 Pre-build checks...\n');
   checkPrecache();
   console.log('');
-  bumpCacheVersion();
   runTests();
+  bumpCacheVersion();
 
   if (existsSync(DIST)) rmSync(DIST, { recursive: true });
   mkdirSync(DIST);
@@ -96,9 +105,15 @@ const kb = (bytes) => (bytes / 1024).toFixed(1) + ' KB';
     minify: true,
     format: 'esm',
     target: 'es2020',
-    legalComments: 'none',
+    legalComments: 'eof', // keep the vendored libraries' licence headers, gathered at the end of the file
     outfile: appOut,
   });
+  const bundle = readFileSync(appOut, 'utf8');
+  const lostNotices = VENDOR_NOTICES.filter((n) => !bundle.includes(n));
+  if (lostNotices.length) {
+    console.error('\n❌ js/app.js is missing vendored licence notices:\n   ' + lostNotices.join('\n   '));
+    process.exit(1);
+  }
   console.log(`  ✓ js/app.js (${kb(statSync(appOut).size)})`);
 
   // 2. sw.js → dist: regenerate PRECACHE with the single bundle in place of the js/ files, minify.
@@ -115,10 +130,15 @@ const kb = (bytes) => (bytes / 1024).toFixed(1) + ' KB';
 
   // 3. index.html → dist: point the module script at the bundle.
   const html = readFileSync(join(ROOT, 'index.html'), 'utf8').replace('./js/main.js', './js/app.js');
+  if (!html.includes('./js/app.js')) {
+    console.error('\n❌ index.html no longer references ./js/main.js — the bundle would never load.');
+    process.exit(1);
+  }
   writeFileSync(join(DIST, 'index.html'), html);
-  cpSync(join(ROOT, 'manifest.webmanifest'), join(DIST, 'manifest.webmanifest'));
-  cpSync(join(ROOT, 'privacy.html'), join(DIST, 'privacy.html'));
-  console.log('  ✓ index.html (→ js/app.js) + manifest.webmanifest + privacy.html');
+  for (const name of ['manifest.webmanifest', 'privacy.html', 'LICENSE', 'ATTRIBUTION.md']) {
+    cpSync(join(ROOT, name), join(DIST, name));
+  }
+  console.log('  ✓ index.html (→ js/app.js) + manifest.webmanifest + privacy.html + LICENSE + ATTRIBUTION.md');
 
   // 4. Copy assets verbatim.
   console.log('\n📦 Copying assets...\n');
