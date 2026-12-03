@@ -59,7 +59,12 @@ function makeGyroToggle(store) {
       }
       store.setFlag('gyro', true);                // set the flag BEFORE attaching, so the first
       detach = attachGyro(store, {                // setOrientation events are honored (not no-op'd)
-        onNoData: () => showToast('No motion data is arriving from this device — AR aim cannot work here', 3000),
+        onNoData: () => {
+          // Turn AR back off: left on, the flag keeps drag-to-aim disabled with nothing steering.
+          if (detach) { detach(); detach = null; }
+          store.setFlag('gyro', false);
+          showToast('No motion data is arriving from this device — AR aim cannot work here', 3000);
+        },
       });
       if (store.getState().fov < 30) store.setFov(50); // don't wave the phone in a telescope view
       showToast('AR aim on — point your phone at the sky', 1600);

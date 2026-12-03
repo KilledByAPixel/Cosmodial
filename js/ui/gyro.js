@@ -51,8 +51,12 @@ export async function requestGyroPermission() {
   }
 }
 
-// Shortest-path angular interpolation (degrees), so azimuth smooths across the 0/360 seam.
-function lerpAngle(a, b, t) { return a + (((b - a + 540) % 360) - 180) * t; }
+// Shortest-path angular interpolation (degrees), so azimuth smooths across the 0/360 seam. The
+// double modulo keeps the delta in [-180, 180) for ANY a, including one that has run past ±360
+// (JS % keeps the sign of the dividend, so a single modulo goes wrong once b - a < -540).
+export function lerpAngle(a, b, t) {
+  return a + (((((b - a + 540) % 360) + 360) % 360) - 180) * t;
+}
 
 // Resolve one device-orientation sample into camera { az, alt, roll } (degrees).
 // `alt` and `roll` come from the device tilt (beta/gamma) and are independent of the yaw zero-point,
@@ -88,7 +92,11 @@ export function attachGyro(store, opts = {}) {
   const onOrient = (e) => {
     const s = sampleToCamera({ alpha: e.alpha, beta: e.beta, gamma: e.gamma, compass: e.webkitCompassHeading, screen: screenAngle() });
     prev = prev
-      ? { az: lerpAngle(prev.az, s.az, smoothing), alt: lerpAngle(prev.alt, s.alt, smoothing), roll: lerpAngle(prev.roll, s.roll, smoothing) }
+      ? { // az is re-wrapped so it never accumulates turns; altitude has no seam, so it lerps linearly
+        az: wrap360(lerpAngle(prev.az, s.az, smoothing)),
+        alt: prev.alt + (s.alt - prev.alt) * smoothing,
+        roll: lerpAngle(prev.roll, s.roll, smoothing),
+      }
       : s;
     store.setOrientation(prev.az, prev.alt, prev.roll);
   };

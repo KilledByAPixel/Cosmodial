@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { sampleToCamera, isRealOrientationSample, detectGyro } from '../js/ui/gyro.js';
+import { sampleToCamera, isRealOrientationSample, detectGyro, lerpAngle } from '../js/ui/gyro.js';
 import { deviceToCamera } from '../js/core/orientation.js';
 
 const near = (a, b, eps = 1e-4) => Math.abs(a - b) < eps;
@@ -60,4 +60,10 @@ test('alt and roll do not depend on the azimuth source', () => {
   const without = sampleToCamera({ alpha: 333, beta: 150, gamma: -3, screen: 0 });
   assert.ok(near(withCompass.alt, without.alt), 'alt identical regardless of the compass override');
   assert.ok(near(withCompass.roll, without.roll), 'roll identical regardless of the compass override');
+});
+
+test('lerpAngle takes the short way from an unwrapped angle', () => {
+  assert.ok(Math.abs(lerpAngle(730, 20, 0.5) - 735) < 1e-9);   // 730 is 10 deg; target is 10 deg ahead
+  assert.ok(Math.abs(lerpAngle(-730, 340, 0.5) - -735) < 1e-9);
+  assert.ok(Math.abs(lerpAngle(350, 10, 0.5) - 360) < 1e-9);   // unchanged behaviour across the seam
 });
