@@ -8,15 +8,16 @@ export async function loadCatalogue(url, {
   timeoutMs = 30000,
   signalFactory = (ms) => AbortSignal.timeout(ms),
 } = {}) {
-  let res;
+  // The body read sits inside the try as well: fetch resolves at the headers, and a multi-megabyte
+  // catalogue can stall after that — the same signal then rejects res.json().
   try {
-    res = await fetchImpl(url, { signal: signalFactory(timeoutMs) });
+    const res = await fetchImpl(url, { signal: signalFactory(timeoutMs) });
+    if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
+    return await res.json();
   } catch (err) {
     if (err && err.name === 'TimeoutError') {
       throw new Error(`${url}: no response after ${Math.round(timeoutMs / 1000)}s`);
     }
     throw err;
   }
-  if (!res.ok) throw new Error(`${url}: HTTP ${res.status}`);
-  return res.json();
 }

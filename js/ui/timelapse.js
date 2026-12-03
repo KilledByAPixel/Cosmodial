@@ -32,13 +32,17 @@ export function createTimeLapse(store, deps = {}) {
     if (deps.onActive) deps.onActive(on);
   }
 
+  // Frames stop while the tab is hidden or the phone sleeps; on return the gap is one huge
+  // "frame". Capped, the sky resumes where it paused instead of leaping hours or days ahead.
+  const MAX_FRAME_MS = 1000;
+
   function step(token) {
     if (!active || token !== run) return;
     const t = store.getState().time;
     const current = !t.live && t.instant ? new Date(t.instant).getTime() : null;
     if (current !== lastSet) { setActive(false); return; } // someone else set the time — they win
     const tr = now();
-    simMs += (tr - lastReal) * rate;
+    simMs += Math.min(tr - lastReal, MAX_FRAME_MS) * rate;
     lastReal = tr;
     const d = new Date(simMs);
     lastSet = d.getTime(); // Date truncates fractional ms; compare what was actually stored

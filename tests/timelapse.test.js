@@ -114,3 +114,10 @@ test('starting from live mode begins at the current wall clock', () => {
   assert.ok(t.instant.getTime() >= before && t.instant.getTime() <= Date.now() + 1,
     'starts from now when live');
 });
+
+test('a long gap between frames (tab hidden, phone asleep) advances one capped frame, not the whole gap', () => {
+  const h = harness();
+  h.tl.toggle();
+  h.tick(600000); // ten minutes with no frames
+  assert.equal(h.store.getState().time.instant.getTime(), T0 + 1000 * DEFAULT_RATE);
+});

@@ -57,9 +57,9 @@ function decToDeg(s) { const sign = s.trim().startsWith('-') ? -1 : 1; const [d,
 
 function mapType(code) {
   const t = (code || '').trim();
+  if (t === 'GCl') return 'globular cluster'; // before the 'G' prefix test, which would claim it
   if (t.startsWith('G')) return 'galaxy';
   if (t === 'OCl') return 'open cluster';
-  if (t === 'GCl') return 'globular cluster';
   if (['PN', 'EmN', 'RfN', 'HII', 'Neb', 'SNR', 'Cl+N'].includes(t)) return 'nebula';
   return null; // unknown -> rely on curated `type` override
 }

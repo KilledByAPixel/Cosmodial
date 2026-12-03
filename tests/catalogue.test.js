@@ -38,3 +38,12 @@ test('other network errors propagate untouched', async () => {
   const fetchImpl = async () => { throw netErr; };
   await assert.rejects(loadCatalogue('./x.json', { fetchImpl }), (e) => e === netErr);
 });
+
+test('a body that stalls after the headers is relabelled like any other timeout', async () => {
+  const timeoutErr = Object.assign(new Error('The operation timed out.'), { name: 'TimeoutError' });
+  const fetchImpl = async () => ({ ok: true, status: 200, json: async () => { throw timeoutErr; } });
+  await assert.rejects(
+    loadCatalogue('./data/stars.json', { fetchImpl, timeoutMs: 60000 }),
+    /stars\.json: no response after 60s/,
+  );
+});

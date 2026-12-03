@@ -150,3 +150,38 @@ test('setOrientation ignores a non-finite sensor reading', () => {
   assert.equal(s.getState().aim.alt, 35, 'alt unchanged by the bad reading');
   assert.equal(s.getState().roll, 10, 'roll unchanged by the bad reading');
 });
+
+// A saved location is whatever an older build, another tab or a hand-edit left in localStorage.
+// Anything that is not a real lat/lng must fall back to the default rather than reach the ephemeris.
+function withSavedLocation(raw, fn) {
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  const m = new Map([['cosmodial.location', raw]]);
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, v) },
+  });
+  try { return fn(m); } finally {
+    if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage;
+  }
+}
+
+test('a corrupt saved location falls back to the default', () => {
+  for (const raw of ['{"lat":95,"lng":0}', '{"lat":"29","lng":-95}', '"x"', '{"lat":10,"lng":200}', 'null']) {
+    const loc = withSavedLocation(raw, () => createState().getState().location);
+    assert.equal(loc.label, 'Houston, TX', `${raw} -> default`);
+    assert.equal(loc.lat, 29.76);
+  }
+  const ok = withSavedLocation('{"lat":51.5,"lng":-0.1,"label":"London"}', () => createState().getState().location);
+  assert.equal(ok.label, 'London', 'a valid saved location is still restored');
+});
+
+test('setLocation ignores out-of-range coordinates', () => {
+  const s = createState();
+  s.setLocation(30.27, -97.74, 'Austin, TX');
+  s.setLocation(95, 0, 'x');
+  s.setLocation(0, 181, 'x');
+  s.setLocation(-90.5, 0, 'x');
+  assert.equal(s.getState().location.label, 'Austin, TX');
+  s.setLocation(-90, 180, 'South Pole'); // the extremes themselves are valid
+  assert.equal(s.getState().location.label, 'South Pole');
+});

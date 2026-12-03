@@ -77,10 +77,14 @@ let current = null; // { obj, ctx } of the open card, for the delegated star tog
 
 function row(html) { const p = document.createElement('p'); p.className = 'card-line'; p.innerHTML = html; return p; }
 
-// Where the object is right now.
-function whereLine(altaz) {
-  return row(`<b>Where now:</b> ${azToCompass(altaz.az)} (az ${Math.round(altaz.az)}°), ${Math.round(altaz.alt)}° above the horizon`);
+// Where the object is right now. Below the horizon it says so ("24° below the horizon"), never
+// "-24° above". PURE (returns the line's HTML) — unit-tested.
+export function whereText(altaz) {
+  const alt = Math.round(altaz.alt);
+  const height = alt >= 0 ? `${Math.abs(alt)}° above the horizon` : `${-alt}° below the horizon`;
+  return `<b>Where now:</b> ${azToCompass(altaz.az)} (az ${Math.round(altaz.az)}°), ${height}`;
 }
+function whereLine(altaz) { return row(whereText(altaz)); }
 
 // Type-specific body lines (array of <p>).
 function bodyLines(obj, ctx) {

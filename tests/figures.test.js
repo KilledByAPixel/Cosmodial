@@ -57,3 +57,13 @@ test('exportFigures drops empty figures and recomputes labels', () => {
   assert.ok(Array.isArray(out[0].label) && out[0].label.length === 2);
   assert.deepEqual(out[0].lines, [[[80, 0], [82, 2]]]);
 });
+
+test('circularCentroid of no points is [0, 0], not NaN', () => {
+  assert.deepEqual(circularCentroid([]), [0, 0]);
+});
+
+test('circularCentroid never reports RA 360 (rounding wraps to 0)', () => {
+  const [ra] = circularCentroid([[359.999, 0]]);
+  assert.ok(ra >= 0 && ra < 360, `ra ${ra} in [0, 360)`);
+  assert.equal(ra, 0);
+});

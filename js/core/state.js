@@ -22,11 +22,20 @@ const DEFAULT_AIM = { az: 180, alt: 45 };
 // atmosphere.js; the per-frame stepping lives in main.js render()).
 const minAltFor = () => -MAX_ALT;
 
+// A usable observer position: both numbers finite and on the globe. Everything downstream (the
+// ephemeris, the projection) assumes this, so it is checked wherever a location enters the state.
+function validLocation(lat, lng) {
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+}
+
+// The saved location, or null if absent or not a real lat/lng (corrupt, hand-edited, or written
+// by a build with a different shape) — the caller then falls back to the default.
 function loadSavedLocation() {
   if (typeof localStorage === 'undefined') return null;
   try {
     const raw = localStorage.getItem(STORE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    const j = raw ? JSON.parse(raw) : null;
+    return j && typeof j === 'object' && validLocation(j.lat, j.lng) ? j : null;
   } catch { return null; }
 }
 
@@ -117,7 +126,7 @@ export function createState() {
       emit();
     },
     setLocation(lat, lng, label) {
-      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return; // ignore invalid coordinates
+      if (!validLocation(lat, lng)) return; // ignore non-numeric or off-the-globe coordinates
       state = { ...state, location: { lat, lng, label } };
       if (typeof localStorage !== 'undefined') {
         try { localStorage.setItem(STORE_KEY, JSON.stringify(state.location)); } catch { /* ignore */ }

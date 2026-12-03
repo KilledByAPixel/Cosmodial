@@ -36,12 +36,13 @@ export function pickNearest(projected, x, y, maxDist) {
 
 // Circular-mean RA + plain-mean Dec of [ra,dec] points (label position; handles 0/360 wrap).
 export function circularCentroid(pts) {
+  if (!pts.length) return [0, 0]; // no points: a defined label position rather than NaN
   const r = Math.PI / 180;
   let sin = 0, cos = 0, dec = 0;
   for (const [ra, d] of pts) { sin += Math.sin(ra * r); cos += Math.cos(ra * r); dec += d; }
   const round = (v) => Math.round(v * 100) / 100;
   const ra = ((Math.atan2(sin, cos) / r) + 360) % 360;
-  return [round(ra), round(dec / pts.length)];
+  return [round(ra) % 360, round(dec / pts.length)]; // 359.999 rounds up to 360, which is 0
 }
 
 // Serialize figures to the constellations.json shape (drops empties, recomputes labels). Keeps abbr.

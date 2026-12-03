@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { colorWord, easeTag, distanceLy, constellationName, eclipseContacts, visWord, lightYears, cometSeeLine } from '../js/ui/card.js';
+import { colorWord, easeTag, distanceLy, constellationName, eclipseContacts, visWord, lightYears, cometSeeLine, whereText } from '../js/ui/card.js';
 
 test('colorWord buckets B-V into plain colors', () => {
   assert.equal(colorWord(-0.1), 'blue-white');
@@ -65,4 +65,12 @@ test('cometSeeLine: ease tag with magnitude, honest about invisibly faint comets
   assert.equal(cometSeeLine(12.4), 'telescope (magnitude 12.4)');
   assert.equal(cometSeeLine(25.1), 'not visible right now — too faint even for large telescopes');
   assert.equal(cometSeeLine(null), null);
+});
+
+test('whereText: above the horizon reads as before; below it says "below", never a negative altitude', () => {
+  assert.match(whereText({ az: 180, alt: 24.4 }), /24° above the horizon/);
+  const below = whereText({ az: 90, alt: -24 });
+  assert.match(below, /24° below the horizon/);
+  assert.ok(!below.includes('-24'), below);
+  assert.match(whereText({ az: 0, alt: -0.2 }), /0° above the horizon/); // rounds to the horizon itself, no "-0"
 });

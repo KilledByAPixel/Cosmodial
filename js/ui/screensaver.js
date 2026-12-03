@@ -175,10 +175,14 @@ export function createScreensaver(store, deps) {
     nextShot();
   }
 
+  // Frames stop while the tab is hidden or the phone sleeps; cap the resume gap to one second so
+  // the simulated clock picks up where it paused instead of leaping ahead.
+  const MAX_FRAME_MS = 1000;
+
   function step(token) {
     if (!active || token !== run) return;
     const t = now();
-    simMs += (t - lastReal) * TIME_SCALE;
+    simMs += Math.min(t - lastReal, MAX_FRAME_MS) * TIME_SCALE;
     lastReal = t;
     if (!noDusk && deps.sunAltAt(new Date(simMs)) > DUSK_SUN_ALT) skipToDusk();
     store.setTime(new Date(simMs), false);

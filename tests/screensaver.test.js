@@ -371,3 +371,10 @@ test('leaving a tight close-up always pulls back to a wide vista before the next
     'the pull-back holds the aim - no whip-pan while zoomed in');
   assert.deepEqual(names, ['P', null], 'the wide breather is captionless');
 });
+
+test('a long gap between frames advances one capped frame of simulated time, not the whole gap', () => {
+  const h = harness();
+  h.ss.start();
+  h.tick(600000); // ten minutes with no frames (tab hidden, phone asleep)
+  assert.equal(h.store.getState().time.instant.getTime(), T0 + 1000 * TIME_SCALE);
+});
