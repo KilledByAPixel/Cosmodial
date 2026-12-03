@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { splitSegments, toggleEdge, pickNearest, circularCentroid, exportFigures } from '../js/edit/figures.js';
+import { splitSegments, toggleEdge, pickNearest, pickNearestOnTop, circularCentroid, exportFigures } from '../js/edit/figures.js';
 
 test('splitSegments turns polylines into 2-point edges', () => {
   const out = splitSegments([{ name: 'X', abbr: 'X', lines: [[[0, 0], [1, 1], [2, 2]]] }]);
@@ -66,4 +66,19 @@ test('circularCentroid never reports RA 360 (rounding wraps to 0)', () => {
   const [ra] = circularCentroid([[359.999, 0]]);
   assert.ok(ra >= 0 && ra < 360, `ra ${ra} in [0, 360)`);
   assert.equal(ra, 0);
+});
+
+test('pickNearestOnTop: a small object drawn over a disc is tappable; elsewhere on the disc the disc wins', () => {
+  const planet = { x: 200, y: 200, visible: true, r: 90, ref: 'Jupiter' };
+  const moon = { x: 230, y: 205, visible: true, onTop: true, ref: 'Io' };      // transiting the disc
+  const far = { x: 400, y: 200, visible: true, onTop: true, ref: 'Callisto' }; // well off the limb
+  const star = { x: 500, y: 500, visible: true, ref: 'star' };
+  const pts = [planet, moon, far, star];
+  assert.equal(pickNearest(pts, 232, 206, 18), 'Jupiter', 'plain nearest: the disc swallows the moon');
+  assert.equal(pickNearestOnTop(pts, 232, 206, 18), 'Io', 'a tap on the moon picks the moon');
+  assert.equal(pickNearestOnTop(pts, 160, 180, 18), 'Jupiter', 'a tap elsewhere on the disc picks the planet');
+  assert.equal(pickNearestOnTop(pts, 398, 201, 18), 'Callisto', 'off the disc it is ordinary nearest-pick');
+  assert.equal(pickNearestOnTop(pts, 503, 498, 18), 'star');
+  assert.equal(pickNearestOnTop(pts, 700, 700, 18), null);
+  assert.equal(pickNearestOnTop([planet, { ...moon, visible: false }], 232, 206, 18), 'Jupiter', 'a hidden moon is not pickable');
 });

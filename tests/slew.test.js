@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { slewFrame, animateSlew, cancelSlew } from '../js/ui/slew.js';
+import { slewFrame, animateSlew, cancelSlew, isSlewing } from '../js/ui/slew.js';
 
 test('slewFrame eases from->to and takes the shortest azimuth path', () => {
   const from = { az: 350, alt: 10, fov: 60 };
@@ -59,4 +59,23 @@ test('a second slew supersedes the first (no two loops fighting the camera)', ()
   clock = 100; while (frames.length) frames.shift()();  // run B to completion
   clock = 100; stepA();                                 // A's stale frame must bail, not re-target
   assert.ok(Math.abs(fov - 50) < 1e-6, 'B owns the camera; A did not overwrite the fov');
+});
+
+test('isSlewing is true from the start of a slew until it lands or is cancelled', () => {
+  const frames = [];
+  const raf = (cb) => frames.push(cb);
+  let clock = 0;
+  let aim = { az: 0, alt: 0 }, fov = 60;
+  const store = { getState: () => ({ aim, fov }), setAim: (az, alt) => { aim = { az, alt }; }, setFov: (f) => { fov = f; } };
+  cancelSlew();
+  assert.equal(isSlewing(), false, 'idle');
+  animateSlew(store, { az: 90, alt: 45, fov: 20 }, { durationMs: 100, raf, now: () => clock });
+  assert.equal(isSlewing(), true, 'already slewing before the first frame (the caller may render first)');
+  clock = 50; frames.shift()();
+  assert.equal(isSlewing(), true, 'mid-flight');
+  clock = 100; frames.shift()();
+  assert.equal(isSlewing(), false, 'landed');
+  animateSlew(store, { az: 0, alt: 0, fov: 60 }, { durationMs: 100, raf, now: () => clock });
+  cancelSlew();
+  assert.equal(isSlewing(), false, 'cancelled');
 });

@@ -16,7 +16,7 @@ import { drawHud, azToCompass } from './render/hud.js';
 import { createRenderScheduler } from './core/scheduler.js';
 import { attachInput } from './ui/input.js';
 import { createTimeLapse } from './ui/timelapse.js';
-import { splitSegments, toggleEdge, pickNearest, circularCentroid, exportFigures } from './edit/figures.js';
+import { splitSegments, toggleEdge, pickNearest, pickNearestOnTop, circularCentroid, exportFigures } from './edit/figures.js';
 import { createProjector, vec, focalPx } from './core/projection.js';
 import { skyParams, spaceSkyParams, stepBelowFade, easeBelowFade, enuToGalMatrix, eclipseDarkenedSunAlt, eclipseDeepFraction, extinction } from './render/atmosphere.js';
 import { openCard, closeCard, constellationName, isCardOpen } from './ui/card.js';
@@ -25,7 +25,7 @@ import { createFavorites, displayName } from './core/favorites.js';
 import { buildFavoritesPanel } from './ui/favorites.js';
 import { buildSearch, buildSearchIndex } from './ui/search.js';
 import { parseShareParam } from './ui/share.js';
-import { animateSlew, cancelSlew } from './ui/slew.js';
+import { animateSlew, cancelSlew, isSlewing } from './ui/slew.js';
 import { createScreensaver, DUSK_SUN_ALT } from './ui/screensaver.js';
 import { findEclipseContext, umbralVisibility, solarVisibility } from './guide/eclipses.js';
 import { activeShower } from './guide/showers.js';
@@ -341,7 +341,10 @@ function render() {
     fullDirty = false;
     // Locked onto an object: re-aim to keep it centred as time/location change (skipped under gyro aim,
     // which owns the aim). setAim below is read by getState() further down, so this frame uses it.
-    if (followTarget && !store.getState().flags.gyro) {
+    // Held off while a slew is in flight: the slew is already heading for the target, and a re-aim
+    // here would snap to it for a frame and back (the eclipse/transit jumps change the clock AND
+    // slew). The lock takes over on the first recompute after the slew lands.
+    if (followTarget && !isSlewing() && !store.getState().flags.gyro) {
       const aa = resolveFollowAltAz();
       if (aa) store.setAim(aa.az, aa.alt);
     }
@@ -651,8 +654,9 @@ function onIdentifyTap(x, y) {
     // fully revealed hemisphere while a below-horizon selection holds the fade open (see render).
     || (highlighted && highlighted.altaz && highlighted.altaz.alt < 0)
     || easeBelowFade(belowFadeP) > 0.05);
-  const projected = candidates.map((o) => { const p = projector(o.altaz.az, o.altaz.alt); return { x: p.x, y: p.y, visible: p.visible, r: o.pickR, ref: o }; });
-  const hit = pickNearest(projected, x, y, 18);
+  // onTop: a moon in front of its planet's disc must stay tappable now that the disc is the pick footprint.
+  const projected = candidates.map((o) => { const p = projector(o.altaz.az, o.altaz.alt); return { x: p.x, y: p.y, visible: p.visible, r: o.pickR, onTop: o.kind === 'planet-moon', ref: o }; });
+  const hit = pickNearestOnTop(projected, x, y, 18);
   if (hit) {
     // During the time-lapse: lock onto the tapped object (the follow re-aim centres and tracks
     // it) with no card or ring — the frame stays clean for recording. A non-followable pick

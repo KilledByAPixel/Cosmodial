@@ -34,6 +34,19 @@ export function pickNearest(projected, x, y, maxDist) {
   return best;
 }
 
+// pickNearest, plus one exception for small objects drawn ON TOP of a disc (a moon crossing its
+// planet's face): points flagged onTop win over a disc whose footprint contains the tap, provided
+// the tap is within topDist px of them. Without it the disc's negative edge distance always
+// beats the moon in front of it. Everywhere else the result is plain pickNearest.
+export function pickNearestOnTop(projected, x, y, maxDist, topDist = 10) {
+  const best = pickNearest(projected, x, y, maxDist);
+  const disc = projected.find((p) => p.ref === best && p.visible);
+  const insideDisc = !!disc && (disc.r || 0) > 0 && Math.hypot(disc.x - x, disc.y - y) < disc.r;
+  if (!insideDisc) return best;
+  const top = pickNearest(projected.filter((p) => p.onTop), x, y, topDist);
+  return top !== null ? top : best;
+}
+
 // Circular-mean RA + plain-mean Dec of [ra,dec] points (label position; handles 0/360 wrap).
 export function circularCentroid(pts) {
   if (!pts.length) return [0, 0]; // no points: a defined label position rather than NaN
