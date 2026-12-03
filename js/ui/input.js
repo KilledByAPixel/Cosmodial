@@ -97,6 +97,13 @@ export function swallowSecondTap(sincePrevMs, onInteractive, windowMs = 350) {
   return !onInteractive && sincePrevMs < windowMs;
 }
 
+// Does this pointerup/pointercancel end a tap? Only a still, single-pointer release does: a touch
+// the OS cancelled (palm rejection, a system gesture) is not a tap, nor is a drag or the lift that
+// ends a pinch. downAt: { x, y, moved } or null. PURE — unit-tested.
+export function isTapEnd(downAt, pointerCount, eventType) {
+  return !!downAt && !downAt.moved && pointerCount === 1 && eventType !== 'pointercancel';
+}
+
 // Attach pointer/wheel input to the canvas. Mouse + single-finger touch drag the sky
 // (grab-the-sky); the wheel zooms toward the cursor and two-finger pinch zooms toward the view
 // center. Returns a detach() function that removes all listeners.
@@ -124,7 +131,7 @@ export function attachInput(canvas, store, opts = {}) {
     const next = aimApproach(st.aim, dragTarget, dt, DRAG_TAU);
     const remAz = Math.abs(((dragTarget.az - next.az + 540) % 360) - 180);
     const rem = Math.hypot(remAz, dragTarget.alt - next.alt);
-    if (rem < st.fov * 0.0005 && pointers.size === 0) { // settled after release (< ~⅓ px)
+    if (rem < st.fov * 0.0005) { // settled (< ~⅓ px), finger down or not; chase() restarts on the next move
       store.setAim(dragTarget.az, dragTarget.alt);
       stopChase();
       return;
@@ -157,7 +164,11 @@ export function attachInput(canvas, store, opts = {}) {
     if (pointers.size === 1) downAt = { x: e.clientX, y: e.clientY, moved: false };
     if (pointers.size === 1) grabDir = unproject(e.clientX, e.clientY, camNow());
     // pointerdown always fires before the next pointermove, so the pointer map is consistent here.
-    if (pointers.size === 2) { pinch = { startDist: twoPointerDist(), startFov: store.getState().fov }; stopChase(); }
+    if (pointers.size === 2) {
+      pinch = { startDist: twoPointerDist(), startFov: store.getState().fov };
+      stopChase();
+      downAt = null; // a second finger makes this a pinch: lifting both must not count as a tap
+    }
   };
 
   const onMove = (e) => {
@@ -183,7 +194,8 @@ export function attachInput(canvas, store, opts = {}) {
   };
 
   const onEnd = (e) => {
-    if (downAt && !downAt.moved && pointers.size === 1 && opts.onTap) {
+    if (!pointers.has(e.pointerId)) return; // never tracked (e.g. an ignored right-click's pointerup)
+    if (isTapEnd(downAt, pointers.size, e.type) && opts.onTap) {
       opts.onTap(downAt.x, downAt.y);
     }
     if (pointers.size <= 1) downAt = null;

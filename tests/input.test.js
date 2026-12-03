@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wheelToFov, pinchToFov, toggleKeyAction, timeLapseKeyAction, dragAimEnabled, dampedGrabAz, aimApproach, ghostPointerIds, swallowSecondTap, shortcutBlocked } from '../js/ui/input.js';
+import { wheelToFov, pinchToFov, toggleKeyAction, timeLapseKeyAction, dragAimEnabled, dampedGrabAz, aimApproach, ghostPointerIds, swallowSecondTap, shortcutBlocked, isTapEnd } from '../js/ui/input.js';
 
 test('swallowSecondTap: quick second tap is swallowed, unless on an interactive element', () => {
   assert.equal(swallowSecondTap(200, false), true, 'quick second tap on plain content -> swallow (kills the iOS loupe)');
@@ -101,4 +101,13 @@ test('shortcutBlocked: any of ctrl/meta/alt blocks, shift alone does not', () =>
   assert.equal(shortcutBlocked({ altKey: true }), true);
   assert.equal(shortcutBlocked({ shiftKey: true }), false);
   assert.equal(shortcutBlocked({}), false);
+});
+
+test('isTapEnd: a still single pointerup taps; cancel, drag and multi-touch do not', () => {
+  const still = { x: 1, y: 1, moved: false };
+  assert.equal(isTapEnd(still, 1, 'pointerup'), true);
+  assert.equal(isTapEnd(still, 1, 'pointercancel'), false);
+  assert.equal(isTapEnd({ ...still, moved: true }, 1, 'pointerup'), false);
+  assert.equal(isTapEnd(still, 2, 'pointerup'), false);
+  assert.equal(isTapEnd(null, 1, 'pointerup'), false);
 });
