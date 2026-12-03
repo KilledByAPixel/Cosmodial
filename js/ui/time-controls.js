@@ -42,15 +42,21 @@ export function startOfDay(date) {
   d.setHours(0, 0, 0, 0);
   return d;
 }
-// Where `instant` sits within its local day, as 0..1 (00:00 -> 0, 24:00 -> 1).
+// The local midnight that ENDS the day starting at `start` (a local midnight). Not start + 24 h:
+// a daylight-saving change makes the day 23 or 25 hours long, so step a day and a half ahead
+// (inside the next day either way) and snap back to that day's midnight.
+function nextMidnight(start) {
+  return startOfDay(new Date(start.getTime() + 1.5 * DAY));
+}
+// Where `instant` sits within its local day, as 0..1 (00:00 -> 0, the next midnight -> 1).
 export function dayFraction(instant) {
   const start = startOfDay(instant);
-  return scrubFraction(instant, start, new Date(start.getTime() + DAY));
+  return scrubFraction(instant, start, nextMidnight(start));
 }
 // Instant at `fraction` of the day that `refDay` falls on.
 export function instantOnDay(fraction, refDay) {
   const start = startOfDay(refDay);
-  return scrubInstant(fraction, start, new Date(start.getTime() + DAY));
+  return scrubInstant(fraction, start, nextMidnight(start));
 }
 
 // The scrubber's top end must stay INSIDE the shown day: fraction 1.0 is midnight of the NEXT
