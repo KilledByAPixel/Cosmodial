@@ -103,8 +103,10 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
+    // Only Cosmodial's own stale versions: the origin may host other apps (every project on a
+    // GitHub Pages account shares one), and their caches are not ours to delete.
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+      Promise.all(keys.filter((k) => k.startsWith('cosmodial-') && k !== CACHE).map((k) => caches.delete(k)))
     )
   );
 });

@@ -49,3 +49,10 @@ test('every precached path exists on disk (no typos, nothing stale)', async () =
 test('precache requests bypass the HTTP cache so version bumps fetch real bytes', () => {
   assert.match(swText, /new Request\(url, \{ cache: 'reload' \}\)/);
 });
+
+test("activation deletes only Cosmodial's own stale caches, never another app's on the same origin", () => {
+  const activate = swText.match(/addEventListener\('activate'[\s\S]*?\n}\);/);
+  assert.ok(activate, 'sw.js has an activate handler');
+  assert.match(activate[0], /startsWith\('cosmodial-'\)/, 'stale-cache cleanup is limited to the cosmodial- prefix');
+  assert.match(activate[0], /k !== CACHE/, 'and still spares the current cache');
+});

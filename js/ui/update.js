@@ -32,9 +32,18 @@ export function isDevHost(location) {
 // On a dev host, dismantle any worker a previous visit installed (and its caches) so the page
 // stops being served stale bytes. This is why a plain reload "doesn't pick up changes": the
 // stuck worker outlives even a browser restart until something unregisters it.
-function teardownForDev(serviceWorker, cacheStorage) {
-  serviceWorker.getRegistrations?.().then((regs) => regs.forEach((r) => r.unregister())).catch(() => {});
-  cacheStorage?.keys?.().then((keys) => keys.forEach((k) => cacheStorage.delete(k))).catch(() => {});
+// Only THIS app's worker and caches: localhost:8080 is routinely shared with other projects, so
+// the worker must be the one scoped to this page's directory (what register('./sw.js') creates)
+// and the caches must carry the cosmodial- prefix.
+function teardownForDev(serviceWorker, cacheStorage, location) {
+  let ownScope = null;
+  try { ownScope = new URL('./', location.href).href; } catch { /* no usable URL: unregister nothing */ }
+  serviceWorker.getRegistrations?.()
+    .then((regs) => regs.filter((r) => r.scope === ownScope).forEach((r) => r.unregister()))
+    .catch(() => {});
+  cacheStorage?.keys?.()
+    .then((keys) => keys.filter((k) => k.startsWith('cosmodial-')).forEach((k) => cacheStorage.delete(k)))
+    .catch(() => {});
 }
 
 // Registers the service worker and wires the full update loop:
@@ -46,7 +55,7 @@ function teardownForDev(serviceWorker, cacheStorage) {
 // On a dev host we skip registration entirely and tear down any already-installed worker.
 export function initUpdates({ serviceWorker, documentRef, reload, onUpdateReady, location, cacheStorage }) {
   if (!serviceWorker) return;
-  if (isDevHost(location)) { teardownForDev(serviceWorker, cacheStorage); return; }
+  if (isDevHost(location)) { teardownForDev(serviceWorker, cacheStorage, location); return; }
   serviceWorker.register('./sw.js').then((reg) => {
     watchRegistration(reg, serviceWorker, onUpdateReady);
     documentRef.addEventListener('visibilitychange', () => {

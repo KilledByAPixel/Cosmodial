@@ -94,18 +94,36 @@ test('isDevHost flags developer machines but not real domains or LAN IPs', () =>
   }
 });
 
+// The dev page lives at http://localhost:8080/cosmodial/ here; another project is served from the
+// same origin under /other-app/. Teardown must only touch what belongs to this app.
+const DEV = { hostname: 'localhost', href: 'http://localhost:8080/cosmodial/index.html?obj=M31' };
+const OWN_SCOPE = 'http://localhost:8080/cosmodial/';
+
 test('initUpdates skips registration on a dev host and tears down a stuck worker + caches', async () => {
   let unregistered = 0;
-  const reg = { unregister() { unregistered += 1; } };
+  const reg = { scope: OWN_SCOPE, unregister() { unregistered += 1; } };
   const sw = fakeTarget({ controller: {}, register: () => { throw new Error('should not register in dev'); },
-    getRegistrations: () => Promise.resolve([reg, reg]) });
+    getRegistrations: () => Promise.resolve([reg]) });
   const deleted = [];
   const cacheStorage = { keys: () => Promise.resolve(['cosmodial-v13', 'cosmodial-v12']), delete: (k) => { deleted.push(k); return Promise.resolve(true); } };
-  initUpdates({ serviceWorker: sw, documentRef: fakeTarget({ hidden: false }), reload: () => {}, onUpdateReady: () => {}, location: { hostname: 'localhost' }, cacheStorage });
+  initUpdates({ serviceWorker: sw, documentRef: fakeTarget({ hidden: false }), reload: () => {}, onUpdateReady: () => {}, location: DEV, cacheStorage });
   await Promise.resolve(); await Promise.resolve();
   assert.equal(sw.registered, undefined, 'no worker registered on localhost');
-  assert.equal(unregistered, 2, 'every existing registration is unregistered');
-  assert.deepEqual(deleted, ['cosmodial-v13', 'cosmodial-v12'], 'all caches cleared');
+  assert.equal(unregistered, 1, 'the stuck Cosmodial worker is unregistered');
+  assert.deepEqual(deleted, ['cosmodial-v13', 'cosmodial-v12'], 'every Cosmodial cache cleared');
+});
+
+test("dev teardown leaves another app's caches and worker on the same origin alone", async () => {
+  const unregistered = [];
+  const mk = (scope) => ({ scope, unregister() { unregistered.push(scope); } });
+  const sw = fakeTarget({ controller: {}, register: () => { throw new Error('should not register in dev'); },
+    getRegistrations: () => Promise.resolve([mk(OWN_SCOPE), mk('http://localhost:8080/other-app/'), mk('http://localhost:8080/')]) });
+  const deleted = [];
+  const cacheStorage = { keys: () => Promise.resolve(['cosmodial-v13', 'other-app-v1']), delete: (k) => { deleted.push(k); return Promise.resolve(true); } };
+  initUpdates({ serviceWorker: sw, documentRef: fakeTarget({ hidden: false }), reload: () => {}, onUpdateReady: () => {}, location: DEV, cacheStorage });
+  await Promise.resolve(); await Promise.resolve();
+  assert.deepEqual(unregistered, [OWN_SCOPE], 'only the worker scoped to this page\'s directory');
+  assert.deepEqual(deleted, ['cosmodial-v13'], 'only cosmodial- caches');
 });
 
 test('initUpdates survives a rejecting register() and still reloads on takeover', async () => {
