@@ -37,6 +37,17 @@ export function eqToAltAz(eqjToEnu, raDeg, decDeg) {
   };
 }
 
+// Declinations of the grid's rings: the multiples of decStep within ±DEC_MAX, ascending. Built as
+// k * decStep from an integer k so the celestial equator (0) is always one of them and exact —
+// stepping up from -DEC_MAX skipped it whenever DEC_MAX was not a multiple of the step (30°, 45°).
+// PURE — unit-tested.
+export function decRings(decStep) {
+  const rings = [];
+  const kMax = Math.floor(DEC_MAX / decStep + 1e-9);
+  for (let k = -kMax; k <= kMax; k++) rings.push(k === 0 ? 0 : k * decStep);
+  return rings;
+}
+
 // RA degrees -> "6h" / "6h30m" label.
 function raLabel(raDeg) {
   const hours = raDeg / 15;
@@ -91,10 +102,14 @@ export function drawEqGrid(ctx, cam, eqjToEnu, belowFade = 0) {
       if (below && belowFade <= 0) continue;
       ctx.globalAlpha = below ? belowFade : 1;
       ctx.beginPath();
+      // Each segment i-1 -> i belongs to exactly one pass: below if either end is under the
+      // horizon, above only if both ends are over it — so a segment straddling the horizon is
+      // drawn (faded) instead of leaving a one-sample notch there.
       let pen = false;
-      for (let i = 0; i < pts.n; i++) {
-        if (!pts.ok[i] || pts.below[i] !== below) { pen = false; continue; }
-        if (!pen) { ctx.moveTo(pts.x[i], pts.y[i]); pen = true; } else ctx.lineTo(pts.x[i], pts.y[i]);
+      for (let i = 1; i < pts.n; i++) {
+        if (!pts.ok[i - 1] || !pts.ok[i] || (pts.below[i - 1] || pts.below[i]) !== below) { pen = false; continue; }
+        if (!pen) { ctx.moveTo(pts.x[i - 1], pts.y[i - 1]); pen = true; }
+        ctx.lineTo(pts.x[i], pts.y[i]);
       }
       ctx.stroke();
     }
@@ -120,7 +135,7 @@ export function drawEqGrid(ctx, cam, eqjToEnu, belowFade = 0) {
 
   // Declination rings (including the celestial equator): circles of angular radius 90-dec around
   // the pole. On screen iff the ring's closest approach to the aim is inside the view.
-  for (let dec = -DEC_MAX; dec <= DEC_MAX + 1e-9; dec += decStep) {
+  for (const dec of decRings(decStep)) {
     if (Math.abs(poleAng - (90 - dec)) > half) continue; // entire ring outside the view
     const cd = Math.cos(degToRad(dec)), sd = Math.sin(degToRad(dec));
     const c = [P[0] * sd, P[1] * sd, P[2] * sd];

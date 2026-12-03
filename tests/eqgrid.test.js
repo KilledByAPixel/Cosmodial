@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { eqToAltAz, drawEqGrid } from '../js/render/eqgrid.js';
+import { eqToAltAz, drawEqGrid, decRings } from '../js/render/eqgrid.js';
 import { eqjToEnuMatrix } from '../js/render/star-transform.js';
 import { makeObserver, makeTime, makeStarAltAz, horToEqjRotation } from '../js/core/astro.js';
 import { angularSep } from '../js/core/angles.js';
@@ -137,4 +137,34 @@ test('RA spokes run pole to pole, so they converge at the celestial pole', () =>
     assert.ok(p.visible && Math.hypot(p.x - pole.x, p.y - pole.y) < 60,
       `spoke at RA ${ra} closes onto the pole (${Math.hypot(p.x - pole.x, p.y - pole.y).toFixed(1)}px away at dec 88)`);
   }
+});
+
+test('decRings always includes the celestial equator and is symmetric', () => {
+  for (const step of [0.25, 0.5, 1, 2, 5, 10, 15, 30, 45, 90]) {
+    const r = decRings(step);
+    assert.ok(r.includes(0), `step ${step} has the equator`);
+    assert.deepEqual(r.map((d) => 0 - d).reverse(), r, `step ${step} is symmetric`); // 0 - d: no -0
+    assert.ok(Math.max(...r) <= 80);
+  }
+  assert.deepEqual(decRings(30), [-60, -30, 0, 30, 60]);
+});
+
+test('a line crossing the horizon is continuous: the below pass picks up where the above pass stops', () => {
+  // Record every path vertex per pass (the pass is identified by globalAlpha: 1 above, 0.5 below).
+  let alpha = 1;
+  const verts = { above: new Set(), below: new Set() };
+  const add = (x, y) => (alpha === 1 ? verts.above : verts.below).add(`${x.toFixed(3)},${y.toFixed(3)}`);
+  const ctx = {
+    set strokeStyle(_) {}, get strokeStyle() { return ''; },
+    set fillStyle(_) {}, get fillStyle() { return ''; },
+    set lineWidth(_) {}, get lineWidth() { return 1; },
+    set font(_) {}, get font() { return ''; },
+    set globalAlpha(a) { alpha = a; }, get globalAlpha() { return alpha; },
+    beginPath() {}, moveTo: add, lineTo: add,
+    stroke() {}, fillText() {},
+  };
+  drawEqGrid(ctx, { az: 90, alt: 0, fov: 60, width: 800, height: 600 }, M, 0.5); // horizon mid-screen
+  const shared = [...verts.below].filter((v) => verts.above.has(v));
+  assert.ok(verts.below.size > 0 && verts.above.size > 0, 'both passes drew');
+  assert.ok(shared.length > 0, 'the segment straddling the horizon is drawn (passes share its upper endpoint)');
 });
