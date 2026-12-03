@@ -956,6 +956,7 @@ function onJumpToTransit(tr) {
   const pick = { kind: 'sun', label: 'Sun', body: Body.Sun, altaz };
   store.setTime(tr.peak, false);              // jump the clock to peak (triggers recompute)
   highlighted = pick;
+  followTarget = followIdentity(pick); // replace any earlier lock-on, or it drags the view back
   openCard(pick, cardCtx(observer, time));
   animateSlew(store, { az: altaz.az, alt: altaz.alt, fov: Math.max(2, Math.min(st.fov, 8)) });
 }
@@ -1037,6 +1038,7 @@ function onJumpToSolarEclipse(e) {
   const pick = { kind: 'sun', label: 'Sun', body: Body.Sun, altaz };
   store.setTime(e.peak, false);              // jump the clock to peak (triggers recompute)
   highlighted = pick;
+  followTarget = followIdentity(pick);
   openCard(pick, cardCtx(observer, time, { ...e, live: true }));
   animateSlew(store, { az: altaz.az, alt: altaz.alt, fov: Math.max(2, Math.min(st.fov, 8)) });
 }
@@ -1050,6 +1052,7 @@ function onJumpToEclipse(e) {
   const pick = { kind: 'moon', label: 'Moon', body: Body.Moon, altaz, mag: bodyMagnitude(Body.Moon, time) };
   store.setTime(e.peak, false);              // jump the clock to peak (triggers recompute)
   highlighted = pick;
+  followTarget = followIdentity(pick);
   openCard(pick, cardCtx(observer, time, { ...e, live: true }));
   const targetFov = Math.max(12, Math.min(st.fov, 20));
   animateSlew(store, { az: altaz.az, alt: altaz.alt, fov: targetFov });
@@ -1059,6 +1062,7 @@ function onJumpToEclipse(e) {
 // the sky). Aiming below the horizon fades in a radiant that hasn't risen yet.
 function onFindShower(sh) {
   closeCard();
+  followTarget = null; // a radiant has no identity to follow; drop any earlier lock-on
   highlighted = { altaz: sh.radiant };
   const st = store.getState();
   const targetFov = Math.min(Math.max(st.fov, 40), 60);
@@ -1068,6 +1072,7 @@ function onFindShower(sh) {
 // Find a conjunction: clear any card, aim between the pair, and zoom to frame both.
 function onFindConjunction(pair) {
   closeCard();
+  followTarget = null;
   const mid = midpointAltAz(pair.a.altaz, pair.b.altaz);
   highlighted = { altaz: mid };
   const targetFov = Math.max(8, Math.min(pair.sepDeg * 4, 20));
