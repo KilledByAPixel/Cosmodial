@@ -86,8 +86,11 @@ export function satMagnitude(rangeKm, stdMag = -1.8) {
 // startAz, endAz } bracketing the watchable portion (stations routinely fade into Earth's shadow
 // mid-pass), or null when no pass qualifies within `days`. sunAltAt(date)/sunDirAt(date) are
 // injected by the caller (astro.js owns the Sun) and only evaluated for above-horizon samples,
-// keeping the scan to ~cheap SGP4 calls.
-export function findNextVisiblePass(rec, latDeg, lngDeg, from, { sunAltAt, sunDirAt, days = 1.5, stepSec = 30, minAltDeg = 10 } = {}) {
+// keeping the scan to ~cheap SGP4 calls. notBefore (a Date) lets the caller start the scan early —
+// to catch a pass already under way — without being handed one that is over: a pass whose
+// watchable portion ended before notBefore is dropped and the scan carries on to the next.
+export function findNextVisiblePass(rec, latDeg, lngDeg, from, { sunAltAt, sunDirAt, days = 1.5, stepSec = 30, minAltDeg = 10, notBefore = null } = {}) {
+  const ended = (v) => notBefore != null && v.end < notBefore;
   const done = (v) => ({ start: v.start, end: v.end, peakDate: v.peak.date, peakAlt: v.peak.alt, peakAz: v.peak.az, startAz: v.startAz, endAz: v.endAz });
   let visible = null; // the current pass's watchable samples so far
   for (let t = from.getTime(); t <= from.getTime() + days * DAY_MS; t += stepSec * 1000) {
@@ -102,11 +105,12 @@ export function findNextVisiblePass(rec, latDeg, lngDeg, from, { sunAltAt, sunDi
         if (pos.alt > visible.peak.alt) visible.peak = { date, alt: pos.alt, az: pos.az };
       }
     } else if (!up && visible) {
-      return done(visible); // dropped below the horizon: the pass is over
+      if (!ended(visible)) return done(visible); // dropped below the horizon: the pass is over
+      visible = null;                            // ...and was over before notBefore: keep scanning
     }
     // Still up but shadowed/daylit: keep the window open — it may pop back out before setting.
   }
-  return visible ? done(visible) : null;
+  return visible && !ended(visible) ? done(visible) : null;
 }
 
 // --- TLE acquisition (browser-only side effects, everything injectable for tests) ---
@@ -141,12 +145,13 @@ const TLE_SOURCES = [
 ];
 
 // Best-effort TLE load: a fresh cache (< maxCacheAgeMs) wins outright; otherwise each source is
-// tried in order and the result cached. Every failure falls back to the cache AT ANY AGE (the
-// TLE_MAX_AGE_DAYS window downstream decides whether it's still usable against the viewed time).
+// tried in order, given timeoutMs to answer in full, and the result merged over the cache and
+// stored. Every failure falls back to the cache AT ANY AGE (the TLE_MAX_AGE_DAYS window downstream
+// decides whether it's still usable against the viewed time).
 // Resolves to { fetchedAt, tles: { [satId]: { line1, line2 } } } — possibly covering only some of
 // the catalog (the fallback source is ISS-only) — or null. Never rejects.
-export async function loadSatTles({ fetchImpl, storage, now = () => Date.now(), maxCacheAgeMs = DAY_MS } = {}) {
-  const f = fetchImpl || (typeof fetch !== 'undefined' ? (u) => fetch(u) : null);
+export async function loadSatTles({ fetchImpl, storage, now = () => Date.now(), maxCacheAgeMs = DAY_MS, timeoutMs = 10000 } = {}) {
+  const f = fetchImpl || (typeof fetch !== 'undefined' ? (u, o) => fetch(u, o) : null);
   const store = storage !== undefined ? storage : (typeof localStorage !== 'undefined' ? localStorage : null);
   let cached = null;
   try {
@@ -154,21 +159,34 @@ export async function loadSatTles({ fetchImpl, storage, now = () => Date.now(), 
     const j = raw ? JSON.parse(raw) : null;
     if (j && j.tles && typeof j.tles === 'object' && Number.isFinite(j.fetchedAt)) cached = j;
   } catch { /* unreadable cache = no cache */ }
-  if (cached && now() - cached.fetchedAt < maxCacheAgeMs) return cached;
+  // age >= 0: a cache stamped in the future (the device clock was wrong once) is not "fresh".
+  const age = cached ? now() - cached.fetchedAt : NaN;
+  if (age >= 0 && age < maxCacheAgeMs) return cached;
   if (f) {
-    for (const src of TLE_SOURCES) {
+    for (const [i, src] of TLE_SOURCES.entries()) {
+      // A source that accepts the connection and then goes quiet would otherwise hang the load
+      // for good; the timer covers the body read too.
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), timeoutMs);
       try {
-        const res = await f(src.url);
+        const res = await f(src.url, { signal: ctl.signal });
         if (!res || !res.ok) continue;
         const parsed = src.parse(await res.text());
         if (!parsed) continue;
-        const tles = {};
-        for (const [id, t] of Object.entries(parsed)) if (parseTle(t.line1, t.line2)) tles[id] = t;
-        if (!Object.keys(tles).length) continue;
-        const rec = { fetchedAt: now(), tles };
-        try { store && store.setItem(TLE_CACHE_KEY, JSON.stringify(rec)); } catch { /* full/blocked storage is fine */ }
-        return rec;
-      } catch { /* offline or blocked: try the next source */ }
+        const fresh = {};
+        for (const [id, t] of Object.entries(parsed)) if (parseTle(t.line1, t.line2)) fresh[id] = t;
+        if (!Object.keys(fresh).length) continue;
+        // Merge over the cache: the fallback source knows only the ISS, and must not erase a
+        // Tiangong entry that is still inside its validity window.
+        const tles = { ...(cached ? cached.tles : {}), ...fresh };
+        // Only the first (full) source resets the stored age. After a partial refresh the cache
+        // keeps its old stamp, so the next load tries the full source again.
+        const storedAt = i === 0 ? now() : (cached ? cached.fetchedAt : 0);
+        try { store && store.setItem(TLE_CACHE_KEY, JSON.stringify({ fetchedAt: storedAt, tles })); } catch { /* full/blocked storage is fine */ }
+        return { fetchedAt: now(), tles };
+      } catch { /* offline, blocked or timed out: try the next source */ } finally {
+        clearTimeout(timer);
+      }
     }
   }
   return cached; // possibly stale, possibly null: absence, not error

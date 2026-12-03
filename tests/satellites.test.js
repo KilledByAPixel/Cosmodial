@@ -122,3 +122,84 @@ test('loadSatTles: network failure falls back to the cache at any age; nothing a
   assert.equal(res.tles.ISS.line1, ISS_L1, 'stale cache still returned (validity window decides downstream)');
   assert.equal(await loadSatTles({ storage: memStorage(), fetchImpl: offline }), null, 'no cache, no network: absent');
 });
+
+test('findNextVisiblePass: a pass that ended before notBefore is skipped, not returned', () => {
+  const rec = parseTle(ISS_L1, ISS_L2);
+  const dark = { sunAltAt: () => -30, sunDirAt: () => ({ x: 1, y: 0, z: 0 }) };
+  const p = findNextVisiblePass(rec, 40, -105, ISS_EPOCH, dark);
+  const justAfter = new Date(p.end.getTime() + 1000);
+  const next = findNextVisiblePass(rec, 40, -105, ISS_EPOCH, { ...dark, notBefore: justAfter });
+  assert.ok(next === null || next.start > p.end, 'the ended pass is not offered again');
+  assert.ok(next, 'and the scan carries on to the following pass');
+  // A pass still under way at notBefore is kept (the lead-in exists to catch exactly that).
+  const during = findNextVisiblePass(rec, 40, -105, ISS_EPOCH, { ...dark, notBefore: p.peakDate });
+  assert.equal(during.start.getTime(), p.start.getTime(), 'a pass in progress is still returned');
+});
+
+// A request that never answers: only an abort ends it. With no signal it hangs for good, so a
+// loader that passes no signal fails these tests instead of slipping past them.
+const stallUntilAborted = (signal) => new Promise((_, reject) => {
+  if (signal) signal.addEventListener('abort', () => reject(new Error('aborted')));
+});
+
+test('loadSatTles: a stalled first source times out and falls through to the fallback', async () => {
+  const urls = [];
+  const res = await loadSatTles({
+    storage: memStorage(),
+    timeoutMs: 10,
+    fetchImpl: (url, { signal } = {}) => {
+      urls.push(url);
+      if (urls.length === 1) { // never answers; only an abort ends it
+        return stallUntilAborted(signal);
+      }
+      return Promise.resolve({ ok: true, text: async () => JSON.stringify({ line1: ISS_L1, line2: ISS_L2 }) });
+    },
+  });
+  assert.equal(urls.length, 2, 'moved on to the second source');
+  assert.equal(res.tles.ISS.line1, ISS_L1);
+});
+
+test('loadSatTles: a body that stalls after the headers also times out', async () => {
+  let call = 0;
+  const res = await loadSatTles({
+    storage: memStorage(),
+    timeoutMs: 10,
+    fetchImpl: (url, { signal } = {}) => (++call === 1
+      ? Promise.resolve({ ok: true, text: () => stallUntilAborted(signal) })
+      : Promise.resolve({ ok: true, text: async () => JSON.stringify({ line1: ISS_L1, line2: ISS_L2 }) })),
+  });
+  assert.equal(res.tles.ISS.line1, ISS_L1);
+});
+
+test('loadSatTles: an ISS-only fallback refresh keeps the cached Tiangong and stays due for a full refresh', async () => {
+  const twoDaysAgo = 5 * 86400000;
+  const now = twoDaysAgo + 2 * 86400000;
+  const store = memStorage({ [KEY]: JSON.stringify({
+    fetchedAt: twoDaysAgo,
+    tles: { ISS: { line1: 'old1', line2: 'old2' }, Tiangong: { line1: CSS_L1, line2: CSS_L2 } },
+  }) });
+  let call = 0;
+  const res = await loadSatTles({
+    storage: store,
+    now: () => now,
+    fetchImpl: async () => (++call === 1
+      ? { ok: false }
+      : { ok: true, text: async () => JSON.stringify({ line1: ISS_L1, line2: ISS_L2 }) }),
+  });
+  assert.deepEqual(Object.keys(res.tles).sort(), ['ISS', 'Tiangong'], 'Tiangong survives a partial refresh');
+  assert.equal(res.tles.ISS.line1, ISS_L1, 'the ISS took the fresh elements');
+  const stored = JSON.parse(store.dump().get(KEY));
+  assert.deepEqual(Object.keys(stored.tles).sort(), ['ISS', 'Tiangong'], 'and both are persisted');
+  assert.equal(stored.fetchedAt, twoDaysAgo, 'stored age unchanged, so the next load retries the full source');
+});
+
+test('loadSatTles: a cache dated in the future is not treated as fresh', async () => {
+  const cached = JSON.stringify({ fetchedAt: 9e15, tles: { ISS: { line1: ISS_L1, line2: ISS_L2 } } });
+  let fetches = 0;
+  await loadSatTles({
+    storage: memStorage({ [KEY]: cached }),
+    now: () => 1000,
+    fetchImpl: async () => { fetches++; return { ok: true, text: async () => GROUP_BODY }; },
+  });
+  assert.equal(fetches, 1, 'a clock that was once wrong must not pin the cache forever');
+});

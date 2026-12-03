@@ -310,6 +310,7 @@ function computeSky(full) {
           sunAltAt: (d) => sunGeometricAlt(observer, d),
           sunDirAt: sunDirectionEqj,
           days: 0.75,
+          notBefore: eclipseAt, // the lead-in must not hand back a pass that has already ended
         });
       if (pass) satPasses.push({ sat: s, pass });
     }
