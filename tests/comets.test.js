@@ -5,16 +5,43 @@ import { COMETS, activeCometSet, cometHelioEqjAu, cometMagnitude, cometCoverage 
 // JPL Horizons Sun-centred ICRF vectors (AU) — fetched once via scripts/fetch-comet-data.mjs
 // (EPHEM_TYPE=VECTORS, CENTER='500@10', REF_PLANE=FRAME, OUT_UNITS=AU-D), fetched 2026-06-11.
 // Two instants per element set: at its epoch (tolEpoch) and 120 days later (tolDrift).
+// (Encke's sets other than 1997 and 2023 were added, and fetched, on 2026-12-03.)
 const TOL_EPOCH = 2e-4, TOL_DRIFT = 0.01; // AU
 const FIXTURES = [
   { id: '1P', setIndex: 0, jdTdb: 2446480.5, xyzAu: [7.943340152665264E-02, -6.046832115174712E-01, -1.290236846873692E-01], tol: TOL_EPOCH },
   { id: '1P', setIndex: 0, jdTdb: 2446600.5, xyzAu: [-2.230714260536646E+00, -3.003941792937741E-02, -6.293006889847671E-01], tol: TOL_DRIFT },
   { id: '1P', setIndex: 1, jdTdb: 2474060.5, xyzAu: [-3.617539574114182E-01, -6.770533985363930E-01, -2.722259952376361E-01], tol: TOL_EPOCH },
   { id: '1P', setIndex: 1, jdTdb: 2474180.5, xyzAu: [-2.438674497903611E+00, 7.232611036791493E-02, -6.768773616709186E-01], tol: TOL_DRIFT },
-  { id: '2P', setIndex: 0, jdTdb: 2450600.5, xyzAu: [-3.348096080666196E-01, -1.648006565076518E-01, -1.481241696181571E-01], tol: TOL_EPOCH },
-  { id: '2P', setIndex: 0, jdTdb: 2450720.5, xyzAu: [1.303158548732328E+00, -1.440730396277288E+00, -8.413819935120244E-01], tol: TOL_DRIFT },
-  { id: '2P', setIndex: 1, jdTdb: 2460200.5, xyzAu: [6.358961902963940E-01, 5.585073331682420E-01, 4.378825363627586E-01], tol: TOL_EPOCH },
-  { id: '2P', setIndex: 1, jdTdb: 2460320.5, xyzAu: [6.958230740470909E-01, -1.193087282778489E+00, -7.220964788987276E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 0, jdTdb: 2448150.5, xyzAu: [7.215448790364396E-01, 5.421285711535383E-01, 4.468093163090868E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 0, jdTdb: 2448270.5, xyzAu: [6.696483068637128E-01, -1.163435572168324E+00, -7.209397781134260E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 1, jdTdb: 2449350.5, xyzAu: [7.194110522956464E-01, 5.423259900667914E-01, 4.466522827747391E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 1, jdTdb: 2449470.5, xyzAu: [6.711713118865110E-01, -1.164052288430122E+00, -7.210041695352852E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 2, jdTdb: 2450600.5, xyzAu: [-3.348096080666196E-01, -1.648006565076518E-01, -1.481241696181571E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 2, jdTdb: 2450720.5, xyzAu: [1.303158548732328E+00, -1.440730396277288E+00, -8.413819935120244E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 3, jdTdb: 2451760.5, xyzAu: [5.750289262974533E-01, 5.482128625134675E-01, 4.318765097833566E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 3, jdTdb: 2451880.5, xyzAu: [7.297795776027542E-01, -1.209756908373946E+00, -7.413085582264186E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 4, jdTdb: 2452960.5, xyzAu: [7.122514282643205E-01, 5.545570153598796E-01, 4.510046688573964E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 4, jdTdb: 2453080.5, xyzAu: [6.481973218838040E-01, -1.164972300535170E+00, -7.198895910211005E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 5, jdTdb: 2454170.5, xyzAu: [6.340121982156521E-01, 5.522281941450787E-01, 4.408515791304773E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 5, jdTdb: 2454290.5, xyzAu: [6.950054217391552E-01, -1.191253533948970E+00, -7.323044486336242E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 6, jdTdb: 2455375.5, xyzAu: [6.445504478281691E-01, 5.484141486133145E-01, 4.399484114766971E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 6, jdTdb: 2455495.5, xyzAu: [7.016947584060833E-01, -1.188137561929931E+00, -7.300596373572193E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 7, jdTdb: 2456580.5, xyzAu: [6.043466105008971E-01, 5.461727730150759E-01, 4.340718423756729E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 7, jdTdb: 2456700.5, xyzAu: [7.253347332518080E-01, -1.200952944053104E+00, -7.361686425175477E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 8, jdTdb: 2457780.5, xyzAu: [7.001839436655692E-01, 5.511112568472470E-01, 4.476048313193710E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 8, jdTdb: 2457900.5, xyzAu: [6.664169504602586E-01, -1.169544695296564E+00, -7.210821708324987E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 9, jdTdb: 2458985.5, xyzAu: [6.720405717800512E-01, 5.510492223509529E-01, 4.443162839247350E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 9, jdTdb: 2459105.5, xyzAu: [6.811600129806002E-01, -1.179083112893073E+00, -7.256554211646914E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 10, jdTdb: 2460200.5, xyzAu: [6.358961902963940E-01, 5.585073331682420E-01, 4.378825363627586E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 10, jdTdb: 2460320.5, xyzAu: [6.958230740470909E-01, -1.193087282778489E+00, -7.220964788987276E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 11, jdTdb: 2461405.5, xyzAu: [6.745941088441845E-01, 5.592870640503783E-01, 4.426422337542080E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 11, jdTdb: 2461525.5, xyzAu: [6.752629169385345E-01, -1.180427296212680E+00, -7.160201024525727E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 12, jdTdb: 2462610.5, xyzAu: [7.128720678692188E-01, 5.620017371573477E-01, 4.481797801721497E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 12, jdTdb: 2462730.5, xyzAu: [6.481320272059469E-01, -1.167017451486214E+00, -7.095163009852482E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 13, jdTdb: 2463820.5, xyzAu: [6.240257996994146E-01, 5.560444108895976E-01, 4.351654629844582E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 13, jdTdb: 2463940.5, xyzAu: [7.081030931848230E-01, -1.197179833709287E+00, -7.235570008254845E-01], tol: TOL_DRIFT },
+  { id: '2P', setIndex: 14, jdTdb: 2465025.5, xyzAu: [6.586909103371059E-01, 5.615123778620918E-01, 4.417067185541497E-01], tol: TOL_EPOCH },
+  { id: '2P', setIndex: 14, jdTdb: 2465145.5, xyzAu: [6.780198969127096E-01, -1.185570975948030E+00, -7.181363886444954E-01], tol: TOL_DRIFT },
   { id: '55P', setIndex: 0, jdTdb: 2450870.5, xyzAu: [4.086392247888209E-01, 7.917057651171489E-01, 4.014234287935450E-01], tol: TOL_EPOCH },
   { id: '55P', setIndex: 0, jdTdb: 2450990.5, xyzAu: [1.630968133039227E+00, -6.937122152254761E-01, -9.614139986091917E-01], tol: TOL_DRIFT },
   { id: '55P', setIndex: 1, jdTdb: 2462990.5, xyzAu: [8.112193713653033E-02, 8.465023265019327E-01, 5.353067452365354E-01], tol: TOL_EPOCH },
@@ -121,4 +148,20 @@ test('cometCoverage spans the outermost validity windows as years', () => {
     { validFromJd: 2459945.5, validToJd: 2491721.5 },   // 2023 -> 2110
   ] };
   assert.equal(cometCoverage(comet), '1900–2110');
+});
+
+// The rule from the comets.js header: a window never spans a perihelion passage other than its
+// own apparition's. Two-body timing error grows with every passage the fit did not cover.
+test('each elliptic element set covers at most one perihelion passage', () => {
+  for (const c of COMETS) {
+    for (const [i, s] of c.sets.entries()) {
+      if (s.e >= 1) continue; // hyperbolic: a single pass, nothing to repeat
+      const periodDays = 365.25 * (s.q_au / (1 - s.e)) ** 1.5;
+      const kLo = Math.ceil((s.validFromJd - s.tpJd) / periodDays);
+      const kHi = Math.floor((s.validToJd - s.tpJd) / periodDays);
+      const passages = Math.max(0, kHi - kLo + 1);
+      assert.ok(passages <= 1,
+        `${c.id}[${i}]: window holds ${passages} perihelion passages (period ${(periodDays / 365.25).toFixed(1)} yr)`);
+    }
+  }
 });

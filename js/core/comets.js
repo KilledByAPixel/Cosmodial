@@ -12,7 +12,8 @@
 // span a perihelion passage other than their own epoch's apparition (timing error explodes across
 // passages the fit didn't cover); older apparitions mean adding more element sets, not wider windows.
 //
-// Sourcing (all JPL Horizons, fetched 2026-06-11 via scripts/fetch-comet-data.mjs):
+// Sourcing (all JPL Horizons, fetched 2026-06-11 via scripts/fetch-comet-data.mjs; Encke's
+// thirteen other passages fetched 2026-12-03 the same way):
 // osculating elements at the listed epochs (EPHEM_TYPE=ELEMENTS, CENTER='500@10',
 // REF_PLANE=ECLIPTIC, OUT_UNITS=AU-D); M1/K1 total-magnitude parameters from the same outputs,
 // EXCEPT the three great comets (Hale–Bopp, NEOWISE, Tsuchinshan–ATLAS), which carry
@@ -45,11 +46,39 @@ export const COMETS = [
     id: '2P', name: 'Comet Encke', aliases: ['2P/Encke', 'Encke'], color: '#bfe8d4',
     blurb: 'The shortest-period comet known — it loops the Sun every 3.3 years. Its debris feeds the Taurid meteor showers.',
     M1: 15.6, K1: 4.5,
+    // One set per perihelion passage, 1990-2040 (the 3.3-year period means fifteen of them). Each is
+    // valid from the midpoint to the previous passage to the midpoint to the next.
     sets: [
+      { epochJd: 2448150.5, tpJd: 2448193.067863300908, q_au: 3.308905617677563E-01, e: 8.502171477977358E-01, i_deg: 1.194500535548468E+01, node_deg: 3.347494368117568E+02, peri_deg: 1.862345847578470E+02,
+        validFromJd: 2447892.5, validToJd: 2448793.5 },  // 1990-01 -> 1992-06 (perihelion 1990-10)
+      { epochJd: 2449350.5, tpJd: 2449392.978481216356, q_au: 3.309172502785004E-01, e: 8.502112724656267E-01, i_deg: 1.194011234359573E+01, node_deg: 3.347276652638538E+02, peri_deg: 1.862721077056081E+02,
+        validFromJd: 2448793.5, validToJd: 2449993.5 },  // 1992-06 -> 1995-10 (perihelion 1994-02)
       { epochJd: 2450600.5, tpJd: 2450592.096815794706, q_au: 3.313955506196204E-01, e: 8.500132780687378E-01, i_deg: 1.192955112567405E+01, node_deg: 3.347216339436720E+02, peri_deg: 1.862719134309839E+02,
-        validFromJd: 2447892.5, validToJd: 2455197.5 },  // 1990 -> 2010 (3.3-yr period: keep windows tight)
+        validFromJd: 2449993.5, validToJd: 2451195.5 },  // 1995-10 -> 1999-01 (perihelion 1997-05)
+      { epochJd: 2451760.5, tpJd: 2451797.166501529049, q_au: 3.395380607276507E-01, e: 8.469032427975932E-01, i_deg: 1.175546078723858E+01, node_deg: 3.346006444672385E+02, peri_deg: 1.864825901241049E+02,
+        validFromJd: 2451195.5, validToJd: 2452400.5 },  // 1999-01 -> 2002-05 (perihelion 2000-09)
+      { epochJd: 2452960.5, tpJd: 2453003.376490017865, q_au: 3.384562374573846E-01, e: 8.473382913214926E-01, i_deg: 1.176969169807399E+01, node_deg: 3.345903595251236E+02, peri_deg: 1.864969651873906E+02,
+        validFromJd: 2452400.5, validToJd: 2453607.5 },  // 2002-05 -> 2005-08 (perihelion 2003-12)
+      { epochJd: 2454170.5, tpJd: 2454209.811137493700, q_au: 3.392650563918909E-01, e: 8.470365181032607E-01, i_deg: 1.175419675991451E+01, node_deg: 3.345718820872219E+02, peri_deg: 1.865232662911938E+02,
+        validFromJd: 2453607.5, validToJd: 2454812.5 },  // 2005-08 -> 2008-12 (perihelion 2007-04)
+      { epochJd: 2455375.5, tpJd: 2455415.001647667028, q_au: 3.358696843171056E-01, e: 8.483391179622448E-01, i_deg: 1.178302629825475E+01, node_deg: 3.345669482387183E+02, peri_deg: 1.865485869489168E+02,
+        validFromJd: 2454812.5, validToJd: 2456017.5 },  // 2008-12 -> 2012-03 (perihelion 2010-08)
+      { epochJd: 2456580.5, tpJd: 2456618.193808829878, q_au: 3.361262747821755E-01, e: 8.482314472444535E-01, i_deg: 1.177894903047685E+01, node_deg: 3.345735751352973E+02, peri_deg: 1.865352268355686E+02,
+        validFromJd: 2456017.5, validToJd: 2457220.5 },  // 2012-03 -> 2015-07 (perihelion 2013-11)
+      { epochJd: 2457780.5, tpJd: 2457822.592659967951, q_au: 3.358974826009078E-01, e: 8.483341898102279E-01, i_deg: 1.177818165265421E+01, node_deg: 3.345596960754195E+02, peri_deg: 1.865634782957367E+02,
+        validFromJd: 2457220.5, validToJd: 2458424.5 },  // 2015-07 -> 2018-11 (perihelion 2017-03)
+      { epochJd: 2458985.5, tpJd: 2459026.346012323629, q_au: 3.367179695498433E-01, e: 8.480028773214372E-01, i_deg: 1.176463630922826E+01, node_deg: 3.345521890027663E+02, peri_deg: 1.865623281648535E+02,
+        validFromJd: 2458424.5, validToJd: 2459633.5 },  // 2018-11 -> 2022-02 (perihelion 2020-06)
       { epochJd: 2460200.5, tpJd: 2460240.028188652825, q_au: 3.396006092129772E-01, e: 8.469375058584151E-01, i_deg: 1.133651206337530E+01, node_deg: 3.340195053119284E+02, peri_deg: 1.872866943744607E+02,
-        validFromJd: 2455197.5, validToJd: 2466154.5 },  // 2010 -> 2040
+        validFromJd: 2459633.5, validToJd: 2460843.5 },  // 2022-02 -> 2025-06 (perihelion 2023-10)
+      { epochJd: 2461405.5, tpJd: 2461446.727142360993, q_au: 3.385810874938341E-01, e: 8.473324976613041E-01, i_deg: 1.134782714542227E+01, node_deg: 3.340194795534452E+02, peri_deg: 1.872890365647395E+02,
+        validFromJd: 2460843.5, validToJd: 2462050.5 },  // 2025-06 -> 2028-10 (perihelion 2027-02)
+      { epochJd: 2462610.5, tpJd: 2462653.595096184872, q_au: 3.392430060660668E-01, e: 8.470574164346102E-01, i_deg: 1.133376508427835E+01, node_deg: 3.339958415288778E+02, peri_deg: 1.873226518848409E+02,
+        validFromJd: 2462050.5, validToJd: 2463256.5 },  // 2028-10 -> 2032-01 (perihelion 2030-06)
+      { epochJd: 2463820.5, tpJd: 2463859.373043087311, q_au: 3.383084407221884E-01, e: 8.474320624720719E-01, i_deg: 1.134347715385279E+01, node_deg: 3.339986105376024E+02, peri_deg: 1.873129561505679E+02,
+        validFromJd: 2463256.5, validToJd: 2464463.5 },  // 2032-01 -> 2035-05 (perihelion 2033-09)
+      { epochJd: 2465025.5, tpJd: 2465066.171512322500, q_au: 3.405492325079937E-01, e: 8.465973364582203E-01, i_deg: 1.130636164828088E+01, node_deg: 3.339816919152663E+02, peri_deg: 1.873379266231565E+02,
+        validFromJd: 2464463.5, validToJd: 2466154.5 },  // 2035-05 -> 2040-01 (perihelion 2037-01)
     ],
   },
   {
