@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { wheelToFov, pinchToFov, toggleKeyAction, timeLapseKeyAction, dragAimEnabled, dampedGrabAz, aimApproach, ghostPointerIds, swallowSecondTap } from '../js/ui/input.js';
+import { wheelToFov, pinchToFov, toggleKeyAction, timeLapseKeyAction, dragAimEnabled, dampedGrabAz, aimApproach, ghostPointerIds, swallowSecondTap, shortcutBlocked } from '../js/ui/input.js';
 
 test('swallowSecondTap: quick second tap is swallowed, unless on an interactive element', () => {
   assert.equal(swallowSecondTap(200, false), true, 'quick second tap on plain content -> swallow (kills the iOS loupe)');
@@ -93,4 +93,12 @@ test('dampedGrabAz: full effect away from the pole, scaled inside the zone, froz
 test('dampedGrabAz wraps across north and takes the short way around', () => {
   assert.ok(Math.abs(dampedGrabAz(350, 10, 0) - 10) < 1e-9, 'full effect: +20 the short way, wrapped');
   assert.ok(Math.abs(dampedGrabAz(350, 10, 88) - 352) < 1e-9, 'damped: 10% of the +20 delta');
+});
+
+test('shortcutBlocked: any of ctrl/meta/alt blocks, shift alone does not', () => {
+  assert.equal(shortcutBlocked({ ctrlKey: true }), true);
+  assert.equal(shortcutBlocked({ metaKey: true }), true);
+  assert.equal(shortcutBlocked({ altKey: true }), true);
+  assert.equal(shortcutBlocked({ shiftKey: true }), false);
+  assert.equal(shortcutBlocked({}), false);
 });

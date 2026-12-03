@@ -38,6 +38,12 @@ export function timeLapseKeyAction(key) {
   return null;
 }
 
+// A key pressed with Ctrl/Cmd/Alt held is a browser or OS shortcut (Ctrl+L, Cmd+D, Alt+D...), never
+// one of ours. Shift alone is fine: it only picks the capital letter or '+'. PURE — unit-tested.
+export function shortcutBlocked(e) {
+  return !!(e.ctrlKey || e.metaKey || e.altKey);
+}
+
 // Single-finger drag steers the aim only when gyroscope aim mode is OFF. In gyro mode the device
 // orientation owns the aim, so a stray finger drag must not fight it. (Pinch-zoom and tap still work.)
 export function dragAimEnabled(flags) { return !flags.gyro; }
@@ -218,17 +224,20 @@ export function attachInput(canvas, store, opts = {}) {
   const onKey = (e) => {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return;
+    if (shortcutBlocked(e)) return;
     // Edit-mode actions own their keys WHILE editing — d/n double as the deep-sky/night toggles
-    // everywhere else.
+    // everywhere else. A held key (e.repeat) must not fire them, or the toggles below, over and over.
     if (store.getState().flags.edit && opts.onAction) {
+      if (e.repeat) return;
       if (e.key === 'd' || e.key === 'D') { opts.onAction('download'); return; }
       if (e.key === 'r' || e.key === 'R') { opts.onAction('reset'); return; }
       if (e.key === 'n' || e.key === 'N') { opts.onAction('next'); return; }
       if (e.key === 'p' || e.key === 'P') { opts.onAction('prev'); return; }
     }
     const flag = toggleKeyAction(e.key);
-    if (flag) { store.setFlag(flag, !store.getState().flags[flag]); return; }
+    if (flag) { if (!e.repeat) store.setFlag(flag, !store.getState().flags[flag]); return; }
     const lapse = timeLapseKeyAction(e.key);
+    if (e.repeat && lapse !== 'faster' && lapse !== 'slower') return; // holding +/- keeps changing speed
     if (lapse && opts.onTimeLapse) opts.onTimeLapse(lapse);
   };
 
